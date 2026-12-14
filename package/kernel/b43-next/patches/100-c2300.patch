@@ -6,6 +6,7 @@ stall. Negotiate a smaller receive Block Ack window for HT20-only
 single-stream peers. The limit costs some upload throughput. Leave
 the AP transmit parameters and other boards untouched.
 
+---
 --- a/b43-next/main.c
 +++ b/b43-next/main.c
 @@ -35,6 +35,7 @@
@@ -35,7 +36,7 @@ the AP transmit parameters and other boards untouched.
 +		    !(sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SUP_WIDTH_20_40) &&
 +		    of_machine_is_compatible("tplink,archer-c2300-v1"))
 +			sta->max_rx_aggregation_subframes =
-+				min_t(u16, sta->max_rx_aggregation_subframes, 7);
++				min_t(u16, sta->max_rx_aggregation_subframes, 6);
 +
  		if (old_state == IEEE80211_STA_ASSOC &&
  		    new_state == IEEE80211_STA_AUTHORIZED)
