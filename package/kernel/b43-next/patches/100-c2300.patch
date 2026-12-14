@@ -1,0 +1,42 @@
+Subject: [PATCH] b43: limit RX aggregation for one-stream HT20 peers on C2300
+
+When a Raspberry Pi 4 sends and receives TCP simultaneously, the
+BCM4360 AP builds up a backlog of small frames and the downlink can
+stall. Negotiate a smaller receive Block Ack window for HT20-only
+single-stream peers. The limit costs some upload throughput. Leave
+the AP transmit parameters and other boards untouched.
+
+--- a/b43-next/main.c
++++ b/b43-next/main.c
+@@ -35,6 +35,7 @@
+ #include <linux/slab.h>
+ #include <linux/unaligned.h>
+ #include <linux/bitfield.h>
++#include <linux/of.h>
+ #include <linux/of_net.h>
+ 
+ #include "b43.h"
+@@ -7493,6 +7494,23 @@
+ 		b43_update_cck_rx(dev, sta, !removed);
+ 
+ 	if (vif->type == NL80211_IFTYPE_AP) {
++		/*
++		 * A saturated uplink from a single-stream HT20 station can
++		 * starve downloads on the C2300. Bound the receive Block Ack
++		 * window before mac80211 handles ADDBA. Wider and multi-stream
++		 * peers keep their normal aggregation limits.
++		 */
++		if (old_state == IEEE80211_STA_AUTH &&
++		    new_state == IEEE80211_STA_ASSOC &&
++		    dev->dev->chip_id == 0x4360 &&
++		    b43_current_band(wl) == NL80211_BAND_2GHZ &&
++		    sta->deflink.ht_cap.ht_supported &&
++		    sta->deflink.rx_nss == 1 &&
++		    !(sta->deflink.ht_cap.cap & IEEE80211_HT_CAP_SUP_WIDTH_20_40) &&
++		    of_machine_is_compatible("tplink,archer-c2300-v1"))
++			sta->max_rx_aggregation_subframes =
++				min_t(u16, sta->max_rx_aggregation_subframes, 7);
++
+ 		if (old_state == IEEE80211_STA_ASSOC &&
+ 		    new_state == IEEE80211_STA_AUTHORIZED)
+ 			b43_txbf_link(dev, vif, sta, B43_TXBF_NO_ROW);
